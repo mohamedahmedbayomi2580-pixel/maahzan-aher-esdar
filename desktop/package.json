@@ -1,0 +1,42 @@
+{
+  "name": "makhzan-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "مخزن اولاد شلبه - نسخة ويندوز (تدعم ويندوز 7 وما فوق)",
+  "main": "main.js",
+  "author": "محمد أحمد",
+  "dependencies": {
+    "sql.js": "1.8.0"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.awlad.shalaba.desktop",
+    "productName": "Makhzan Awlad Shalaba",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "MakhzanShalaba-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MakhzanShalaba-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

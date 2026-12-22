@@ -1,0 +1,13 @@
+{
+  "appId": "com.awlad.shalaba",
+  "appName": "مخزن اولاد شلبه",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false
+    }
+  }
+}
