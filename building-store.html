@@ -1214,7 +1214,7 @@ if(r.note)rows.push(['r','ملاحظات: '+r.note,16]);
 rows.push(['r','الحجز ليس بيعاً؛ يتحول لفاتورة بيع عند التسليم',15],['r','إن انتهى الموعد دون استلام يُفك الحجز تلقائياً',15]);
 return docCv(P,'فاتورة حجز',rows)}
 function rsvView(id){const r=db.rsv.find(x=>x.id==id),nm='حجز_'+(r.no||r.id);
-modal('<div id="pv" style="text-align:center;overflow:auto"></div><div class="g2 np" style="margin-top:10px"><button class="b a" onclick="pcv(rsvCv(db.rsv.find(x=>x.id=='+id+'),thermal()))">🧾 حراري</button><button class="b n" onclick="sharePdf(rsvCv(db.rsv.find(x=>x.id=='+id+'),db.tpl.paper),'+JSON.stringify(nm)+',db.tpl.paper)">📤 مشاركة PDF</button></div>');
+modal('<div id="pv" style="text-align:center;overflow:auto"></div><div class="g2 np" style="margin-top:10px"><button class="b a" onclick="pcv(rsvCv(db.rsv.find(x=>x.id=='+id+'),thermal()))">🧾 حراري</button><button class="b n" onclick="sharePdf(rsvCv(db.rsv.find(x=>x.id=='+id+'),db.tpl.paper),'+("'"+nm+"'")+',db.tpl.paper)">📤 مشاركة PDF</button></div>');
 const cv=rsvCv(r,db.tpl.paper);cv.style.cssText='max-width:100%;border:1px solid #ddd';$('#pv').appendChild(cv)}
 const _vBk8=vBk;
 vBk=function(){return _vBk8().replace("onclick=\"val('bkc')?rsvForm(+val('bkc')):alert('أضف عميلاً أولاً من الحسابات')\"","onclick=\"rsvForm(+val('bkc')||0)\"")
@@ -1260,6 +1260,7 @@ const _vSet6=vSet;
 vSet=function(){let s=_vSet6();
 if(!D)s=s.replace('onclick="perm()">منح إذن التخزين','onclick="dlBackup()">⬇️ نزّل نسخة احتياطية الآن');
 s=s.replace(/(نوع التخزين: <b>[^<]*<\/b>)/,'$1<br><span class="mu">جسر ويندوز: '+(D?'متصل ✅':'غير متصل — النسخ بيتم بالتنزيل')+'</span>');
+s+=appUpdCard();
 s+=card('👨‍💻 عن المطور','<div style="text-align:center;line-height:1.9">'
 +'<div style="font-weight:700;font-size:15px">محمد أحمد</div>'
 +'<div class="mu">طالب كلية الحاسبات والمعلومات — جامعة بنها</div>'
@@ -1269,6 +1270,26 @@ s+=card('👨‍💻 عن المطور','<div style="text-align:center;line-heig
 return s};
 /* ===== v27: كارت عن المطور ===== */
 function devWa(){try{var u='https://wa.me/201020939471';var w=window.open(u,'_blank');if(!w)location.href=u}catch(e){warnMsg('wa_failed: تعذر فتح واتساب',e)}}
+/* ===== v28: تحديث البرنامج من ملف html (نسخة ويندوز) ===== */
+function appUpdCard(){return card('🔄 تحديث البرنامج من ملف','<div id="appupd"><p class="mu">جارٍ التحقق…</p></div>')}
+async function appUpdFill(){try{var el=document.getElementById('appupd');if(!el)return;
+var A=(window.desktop&&window.desktop.appCurrent)?window.desktop:null;
+if(!A){el.innerHTML='<p class="mu">الخاصية دي متاحة في نسخة ويندوز بس.</p>';return}
+var c=null;try{c=await A.appCurrent()}catch(e){c=null}
+if(!c){el.innerHTML='<p class="mu">الخاصية دي متاحة في نسخة ويندوز بس.</p>';return}
+var hh='<p class="ro">'+(c.custom?('شغال على نسخة محدّثة'+(c.date?' — '+E(String(c.date)):'')):'شغال على النسخة المدمجة')+'</p>';
+hh+=btn('📂 اختار ملف index.html','appUpdPick()');
+if(c.custom)hh+=btn('↩️ رجوع للنسخة الأصلية','appUpdRevert()','r');
+el.innerHTML=hh}catch(e){}}
+async function appUpdPick(){try{var A=window.desktop;if(!A||!A.appPick)return;
+var r=null;try{r=await A.appPick()}catch(e){r=null}
+if(r&&r.ok){toast('✅ تم التحديث، هيتم إعادة التحميل','#16a34a');setTimeout(function(){try{if(A.appReload)A.appReload()}catch(e){}},900)}
+else toast('تعذر التحديث: '+((r&&r.err)||'الملف غير صالح'),'#b45309')}catch(e){warnMsg('appupd_pick',e)}}
+async function appUpdRevert(){try{var A=window.desktop;if(!A||!A.appRevert)return;
+var r=null;try{r=await A.appRevert()}catch(e){r=null}
+if(r&&r.ok){toast('✅ رجعنا للنسخة الأصلية، هيتم إعادة التحميل','#16a34a');setTimeout(function(){try{if(A.appReload)A.appReload()}catch(e){}},900)}
+else toast('تعذر الرجوع: '+((r&&r.err)||'حاول تاني'),'#b45309')}catch(e){warnMsg('appupd_revert',e)}}
+var _rdrX=render;render=function(){var _r=_rdrX.apply(null,arguments);try{if(typeof V!=='undefined'&&V==='set')setTimeout(appUpdFill,20)}catch(e){}return _r};
 
 
 /* ===== v26: رسائل خطأ عربية واضحة مرة واحدة + مسارات النسخ الاحتياطي محمية ===== */
