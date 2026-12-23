@@ -10,6 +10,10 @@ const bridge = {
   folder: () => ipcRenderer.sendSync('bk:folder'),
   pick: () => ipcRenderer.invoke('bk:pick'),
   write: (n, d) => ipcRenderer.invoke('bk:write', n, d),
+  appCurrent: () => ipcRenderer.invoke('app:current'),
+  appPick: () => ipcRenderer.invoke('app:pick'),
+  appRevert: () => ipcRenderer.invoke('app:revert'),
+  appReload: () => ipcRenderer.invoke('app:reload'),
   desktop: true
 };
 

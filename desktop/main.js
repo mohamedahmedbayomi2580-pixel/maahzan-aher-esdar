@@ -92,6 +92,74 @@ ipcMain.on('dlg:confirm', (e, m) => {
   win.focus(); win.webContents.focus();
 });
 
+
+// ===== تحديث البرنامج من ملف html (بدون إعادة بناء) =====
+const appDir = () => path.join(app.getPath('userData'), 'app');
+const customIndex = () => path.join(appDir(), 'index.html');
+const builtinIndex = () => path.join(__dirname, 'app', 'index.html');
+
+function validHtml(f) {
+  try {
+    const st = fs.statSync(f);
+    if (!st.isFile() || st.size <= 20 * 1024) return false;
+    const len = Math.min(4096, st.size);
+    const buf = Buffer.alloc(len);
+    const fd = fs.openSync(f, 'r');
+    try { fs.readSync(fd, buf, 0, len, st.size - len); } finally { fs.closeSync(fd); }
+    return buf.toString('utf8').toLowerCase().indexOf('</html>') !== -1;
+  } catch (e) { return false; }
+}
+function currentInfo() {
+  try {
+    const f = customIndex();
+    if (validHtml(f)) {
+      const st = fs.statSync(f);
+      return { custom: true, path: f, size: st.size, date: st.mtime.toLocaleString('ar-EG') };
+    }
+  } catch (e) {}
+  let size = 0;
+  try { size = fs.statSync(builtinIndex()).size; } catch (e) {}
+  return { custom: false, path: builtinIndex(), size: size, date: '' };
+}
+function loadApp(w) {
+  const info = currentInfo();
+  return w.loadFile(info.custom ? info.path : builtinIndex());
+}
+
+ipcMain.handle('app:current', () => currentInfo());
+ipcMain.handle('app:pick', async () => {
+  try {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'اختار ملف النسخة الجديدة',
+      properties: ['openFile'],
+      filters: [{ name: 'ملف برنامج', extensions: ['html', 'htm'] }]
+    });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, err: 'مفيش ملف اتختار' };
+    const src = r.filePaths[0];
+    if (!validHtml(src)) return { ok: false, err: 'الملف مش سليم — لازم يكون ملف html كامل وأكبر من 20 كيلو' };
+    fs.mkdirSync(appDir(), { recursive: true });
+    const dest = customIndex();
+    if (fs.existsSync(dest)) { try { fs.copyFileSync(dest, path.join(appDir(), 'index.prev.html')); } catch (e) {} }
+    try { fs.copyFileSync(src, dest); } catch (e) {
+      return { ok: false, err: 'تعذر نسخ الملف — اقفل أي برنامج فاتح الملف وجرب تاني' };
+    }
+    if (!validHtml(dest)) { try { fs.unlinkSync(dest); } catch (e) {} return { ok: false, err: 'الملف اتلف أثناء النسخ — جرّب تاني' }; }
+    const st = fs.statSync(dest);
+    return { ok: true, size: st.size, date: st.mtime.toLocaleString('ar-EG') };
+  } catch (e) { return { ok: false, err: 'حصلت مشكلة في اختيار الملف' }; }
+});
+ipcMain.handle('app:revert', () => {
+  try {
+    const dest = customIndex();
+    if (fs.existsSync(dest)) {
+      try { fs.renameSync(dest, path.join(appDir(), 'index.prev.html')); }
+      catch (e) { try { fs.unlinkSync(dest); } catch (x) { return { ok: false, err: 'تعذر الرجوع للنسخة الأصلية' }; } }
+    }
+    return { ok: true };
+  } catch (e) { return { ok: false, err: 'تعذر الرجوع للنسخة الأصلية' }; }
+});
+ipcMain.handle('app:reload', () => { try { if (win) win.reload(); return true; } catch (e) { return false; } });
+
 function createWindow() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
@@ -128,7 +196,14 @@ function createWindow() {
     } catch (err) {}
     e.preventDefault();
   });
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  loadApp(win);
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+    if (!isMain) return;
+    const dest = customIndex();
+    if (!fs.existsSync(dest)) return;
+    try { fs.renameSync(dest, path.join(appDir(), 'index.bad-' + Date.now() + '.html')); } catch (x) { try { fs.unlinkSync(dest); } catch (y) {} }
+    try { win.loadFile(builtinIndex()); } catch (x) {}
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
