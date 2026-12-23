@@ -103,7 +103,10 @@ let db=(()=>{const rd=k=>{try{return JSON.parse(L.getItem(k)||'null')}catch(e){r
 if(r===null)return DEFDB();
 if(!ours(r)){DBK='awlad_db';r=rd(DBK);if(!ours(r))return DEFDB()}
 const d=Object.assign(DEFDB(),r);['prods','cust','sup','inv','pay','ret','hold'].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});if(!d.shop||typeof d.shop!='object')d.shop=DEFDB().shop;return d})();
-const save=()=>{db.prods.forEach(p=>{p.qty=Math.round(p.qty*1e6)/1e6;if(p.res)p.res=Math.round(p.res*1e6)/1e6});const s=JSON.stringify(db);try{L.setItem(DBK,s)}catch(e){Object.keys(L).filter(k=>k.startsWith('bk_')||k=='db_prev').forEach(k=>L.removeItem(k));L.setItem(DBK,s)}};
+const save=()=>{try{db.prods.forEach(p=>{p.qty=Math.round(p.qty*1e6)/1e6;if(p.res)p.res=Math.round(p.res*1e6)/1e6})}catch(e){}
+let s='';try{s=JSON.stringify(db)}catch(e){try{warnMsg('save_failed: تعذر تجهيز البيانات',e)}catch(_){};return}
+const wr=()=>L.setItem(DBK,s);
+try{wr()}catch(e){try{Object.keys(L).filter(k=>k.startsWith('bk_')||k=='db_prev').forEach(k=>L.removeItem(k))}catch(_){};try{wr()}catch(e2){try{warnMsg('save_failed: تعذر حفظ البيانات',e2)}catch(_){}}}};
 const val=id=>$('#'+id).value;
 let V='cash',cart=[],cf,ps='',rg=0,rd=today(),hq='',sb='c',rv=null,ok=0;
 const newCf=()=>cf={c:'',nm:'',t:'cash',dt:'p',dv:0,fee:0,site:'',pd:0};newCf();
@@ -197,7 +200,7 @@ if(C){await C.writeFile({path:dir+'/'+name,data:j,directory:'DOCUMENTS',encoding
 if(window.cordova&&cordova.file){await new Promise((o,n)=>resolveLocalFileSystemURL(cordova.file.externalRootDirectory,r=>r.getDirectory(dir,{create:true},d=>d.getFile(name,{create:true},f=>f.createWriter(w=>{w.onwriteend=o;w.onerror=n;w.write(new Blob([j]))},n),n),n),n));return 1}}catch(e){}return 0}
 async function backup(day,manual){const j=JSON.stringify(snap(day));try{L.setItem('bk_'+day,j)}catch(e){}
 const r=await toFile(day,j);if(!r&&manual){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='backup_'+day+'.json';a.click()}return r}
-async function chk(){const t=today();let ch=0,n=0;while(db.lastBk<t&&n++<3){await backup(db.lastBk);db.lastBk=nextDay(db.lastBk);ch=1}if(db.lastBk<t){db.lastBk=t;ch=1}if(ch)save()}
+async function chk(){try{if(hasD()&&typeof D.folder==='function'&&!D.folder()){if(db.lastBk!==today()){db.lastBk=today();save()}return}const t=today();let ch=0,n=0;while(db.lastBk<t&&n++<3){const r=await backup(db.lastBk);db.lastBk=nextDay(db.lastBk);ch=1;if(!r){db.lastBk=t;break}}if(db.lastBk<t){db.lastBk=t;ch=1}if(ch)save()}catch(e){try{await backup(db.lastBk);db.lastBk=today();save()}catch(_){};warnBk(e)}}
 setInterval(chk,20000);chk();
 function vRes(){if(rv)return roView(rv);
 const ks=Object.keys(L).filter(k=>k.startsWith('bk_')).sort().reverse();
@@ -264,14 +267,14 @@ function esc(cv){const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData
 for(let y=0;y<H;y++)for(let b=0;b<wb;b++){let v=0;for(let k=0;k<8;k++)if(d[(y*W+b*8+k)*4]<128)v|=128>>k;o.push(v)}
 o.push(10,10,10,29,86,66,0,27,112,0,25,250);return new Uint8Array(o)}
 async function prn(id,man){const i=typeof id=='object'?id:db.inv.find(x=>x.id==id);if(!i)return alert('الفاتورة غير موجودة');if(!PR){if(man)alert('اربط الطابعة من الإعدادات أولاً');return}
-try{await PR(esc(rcv(i,thermal())));toast('تمت الطباعة وفتح الدرج')}catch(e){toast('تعذرت الطباعة: '+(e.message||e))}}
+try{await PR(esc(rcv(i,thermal())));toast('تمت الطباعة وفتح الدرج')}catch(e){toast('تعذرت الطباعة — اتأكد إن الطابعة متوصلة','#d97706')}}
 async function pair(t){try{
 if(t=='bt'){const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:['000018f0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455']}),sv=await d.gatt.connect();let ch;
 for(const s of await sv.getPrimaryServices())for(const c of await s.getCharacteristics())if(!ch&&(c.properties.write||c.properties.writeWithoutResponse))ch=c;
 PR=async b=>{for(let i=0;i<b.length;i+=100)await ch.writeValueWithoutResponse(b.slice(i,i+100))}}
 else if(t=='usb'){const d=await navigator.usb.requestDevice({filters:[]});await d.open();await d.selectConfiguration(1);await d.claimInterface(0);const ep=d.configuration.interfaces[0].alternates[0].endpoints.find(e=>e.direction=='out').endpointNumber;PR=b=>d.transferOut(ep,b)}
 else{const el=$('#pip'),ip=el?el.value:'';if(!ip)return alert('اكتب IP الطابعة الأول');if(!window.wifiSend)return alert('اتصال Wi-Fi يحتاج إضافة أصلية (Plugin) تعرّف الدالة wifiSend');PR=b=>wifiSend(ip,9100,b)}
-toast('تم ربط الطابعة')}catch(e){alert('تعذر الاقتران: '+(e.message||e))}}
+toast('تم ربط الطابعة')}catch(e){warnMsg('pair_failed: تعذر الاقتران',e)}}
 
 /* --- المخزن والحجوزات --- */
 function updP(id){const p=prod(id);p.price=+val('pp'+id);p.qty=+val('pq'+id);save();render()}
@@ -370,13 +373,16 @@ ${back?'<button class="b g" onclick="zdet(_z[0],_z[1])">رجوع للتفاصي�
 
 /* --- النسخ الاحتياطي (كامل، بدون كلمة سر) --- */
 function snap(day){return{app:'awlad-shalaba',v:2,day,at:Date.now(),db}}
-async function backup(day,manual){const j=JSON.stringify(snap(day));try{L.setItem('bk_'+day,j)}catch(e){}
-Object.keys(L).filter(k=>k.startsWith('bk_')).sort().reverse().slice(3).forEach(k=>L.removeItem(k));
-const r=await toFile(day,j);if(!r&&manual){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='backup_'+day+'.json';a.click()}return r}
+async function backup(day,manual){const j=JSON.stringify(snap(day));let lsok=1;try{L.setItem('bk_'+day,j)}catch(e){lsok=0}
+try{Object.keys(L).filter(k=>k.startsWith('bk_')).sort().reverse().slice(3).forEach(k=>L.removeItem(k))}catch(e){}
+let r=0;try{r=await toFile(day,j)}catch(e){r=0}
+if(!r&&manual){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='backup_'+day+'.json';a.click();r=1}catch(e){r=0}}
+if(!r&&!lsok)warnBk('no_file_no_storage');
+return r}
 async function exp(){const t=new Date(),d=today(),name=`نسخة احتياطية ${d} ${String(t.getHours()).padStart(2,'0')}-${String(t.getMinutes()).padStart(2,'0')}.json`,j=JSON.stringify({app:'awlad-shalaba',v:2,day:d,at:Date.now(),db}),Q=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;
 if(Q){try{try{await Q.requestPermissions()}catch(e){}await Q.writeFile({path:name,data:j,directory:'DOCUMENTS',encoding:'utf8'});await Q.stat({path:name,directory:'DOCUMENTS'});return toast('تم حفظ «'+name+'» في مجلد المستندات')}catch(e){toast('تعذر الحفظ في المستندات، تم تنزيل الملف بدلاً منه','#d97706')}}
 else if(window.showDirectoryPicker){try{const dr=await showDirectoryPicker(),f=await dr.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(j);await w.close();return toast('تم حفظ النسخة في المجلد المختار')}catch(e){if(e.name=='AbortError')return}}
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;a.click()}
+try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=name;a.click()}catch(e){warnMsg('download_failed: تعذر تنزيل النسخة',e)}}
 
 /* --- الاستعادة الحقيقية --- */
 function chkDb(o){const d=o&&o.db?o.db:o;if(!d||typeof d!='object')return null;for(const k of['prods','cust','sup','inv','pay','ret'])if(!Array.isArray(d[k]))return null;if(typeof d.u!='string'||typeof d.p!='string'||!d.shop||typeof d.shop!='object')return null;return d}
@@ -387,7 +393,7 @@ modal(`<div style="background:#fee2e2;border:2px solid #dc2626;color:#991b1b;pad
 function doRestore(){const d=_rs,nd={t:'dark',hold:[],rsv:[],seq:1,sh:0,...d};nd.shop={n:NAME,ph:'',vat:0,low:10,...d.shop};nd.tpl=d.tpl||{paper:'80',font:'Tahoma',head:'',foot:'شكراً لتعاملكم معنا',terms:'',logo:''};nd.lastBk=today();
 ['hold','rsv'].forEach(k=>{if(!Array.isArray(nd[k]))nd[k]=[]});let mx=0;[nd.prods,nd.cust,nd.sup,nd.inv,nd.pay,nd.ret,nd.rsv].forEach(a=>a.forEach(x=>{mx=Math.max(mx,+x.id||0)}));nd.seq=Math.max(+nd.seq||1,mx+1);
 const s=JSON.stringify(nd);let prev=0;try{L.setItem('db_prev',L.getItem(DBK));prev=1}catch(e){}
-try{L.setItem(DBK,s)}catch(e){if(prev)L.removeItem('db_prev');return alert('تعذّرت الاستعادة بسبب مساحة التخزين. لم يتم تغيير أي بيانات')}
+try{L.setItem(DBK,s)}catch(e){if(prev)L.removeItem('db_prev');return warnMsg('restore_failed: مساحة التخزين','quota')}
 db=nd;ok=0;alert('✅ تمت الاستعادة بنجاح. سيُعاد تشغيل البرنامج، سجّل الدخول ببيانات النسخة المستعادة');location.reload()}
 function vRes(){const ks=Object.keys(L).filter(k=>k.startsWith('bk_')&&(L.getItem(k)||'').includes('"app":"awlad-shalaba"')).sort().reverse();
 return card('♻️ استعادة نسخة احتياطية',`<div class="ro" style="background:#fee2e2;border-color:#dc2626;color:#991b1b">⚠️ الاستعادة تستبدل كل بيانات التطبيق ببيانات النسخة المختارة.</div><button class="b a" onclick="$('#rf3').click()">📂 اختيار ملف نسخة احتياطية</button><input id="rf3" type="file" style="display:none" onchange="imp(this.files[0]);this.value=''">`)
@@ -815,7 +821,7 @@ function delProd(id){if(db.rsv.some(r=>r.pid==id&&r.q>r.drawn))return alert('ت�
 
 /* ===== v14 ===== */
 const D=(window.desktop&&window.desktop.pick)?window.desktop:((window.desktopSQL&&window.desktopSQL.pick)?window.desktopSQL:null);['pur','spay','ntf'].forEach(k=>db[k]=db[k]||[]);
-window.alert=t=>toast(t,'#b45309');if(D)window.confirm=q=>D.confirm(String(q));
+window.alert=t=>toast(t,'#b45309');if(D&&typeof D.confirm==='function')window.confirm=q=>D.confirm(String(q));
 const btn=(t,f,c)=>`<button class="b ${c||''}" onclick="${f}">${t}</button>`,inp=(id,ph,v,ty)=>`<input id="${id}" type="${ty||'text'}" ${ty=='number'?'step="any" min="0"':''} placeholder="${ph}" value="${E(v==null?'':v)}">`,row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`,done=t=>{save();render();toast(t||'✅ تم الحفظ')};
 
 /* تأكيد الحفظ */
@@ -877,14 +883,14 @@ return inp('fq','🔍 ابحث عن صنف').replace('<input','<input oninput="f
 
 /* مجلد الحفظ + ضبط المصنع */
 const full=()=>JSON.stringify({app:'awlad-shalaba',v:2,day:today(),at:Date.now(),db});
-if(D){const _tf=toFile;toFile=async(day,j)=>(await D.write('backup_'+day+'.json',j))?1:0;
-exp=async()=>{const f=await D.write('backup_'+today()+'_'+Date.now()+'.json',full());f?toast('✅ تم الحفظ: '+f):alert('اختر مجلد الحفظ أولاً أو تأكد من صلاحية الكتابة فيه')};
-perm=async()=>{const f=await D.pick();if(f){await D.write('backup_'+today()+'.json',full());toast('✅ مجلد الحفظ: '+f);render()}}}
-const _vs=vSet;vSet=()=>_vs().replace('منح إذن التخزين',D?'📁 اختيار مجلد الحفظ':'منح إذن التخزين')+(D?`<p class="ro">مجلد الحفظ: ${E(D.folder()||'لم يتم اختياره')}</p>`:'')+card('♻️ إعادة ضبط المصنع',btn('إعادة ضبط المصنع','pin(factory)','r'));
-async function factory(){if(!confirm('سيتم مسح كل البيانات نهائياً. متابعة؟'))return;if(D&&!(await D.write('before_reset_'+Date.now()+'.json',full()))&&!confirm('لم يتم حفظ نسخة احتياطية! هل تمسح بدونها؟'))return;
+if(D){const _tf=toFile;toFile=async(day,j)=>{if(typeof D.write!=='function')return 0;if(typeof D.folder==='function'&&!D.folder())return 0;try{return (await D.write('backup_'+day+'.json',j))?1:0}catch(e){try{return (await D.write('backup_'+day+'.json',j))?1:0}catch(e2){warnBk(e2);return 0}}};
+exp=async()=>{if(typeof D.write!=='function')return _expX();if(typeof D.folder==='function'&&!D.folder())return _expX();try{const f=await D.write('backup_'+today()+'_'+Date.now()+'.json',full());f?toast('✅ تم الحفظ: '+f):_expX()}catch(e){try{const f2=await D.write('backup_'+today()+'_'+Date.now()+'.json',full());if(f2)return toast('✅ تم الحفظ: '+f2)}catch(e2){warnBk(e2)};_expX()}};
+perm=async()=>{try{if(typeof D.pick!=='function')return;const f=await D.pick();if(f){const ok=await bkWrite('backup_'+today()+'.json');if(!ok)return;toast('✅ مجلد الحفظ: '+f);render()}}catch(e){warnBk(e)}}}
+const _vs=vSet;vSet=()=>_vs().replace('منح إذن التخزين',D?'📁 اختيار مجلد الحفظ':'منح إذن التخزين')+(D?`<p class="ro">مجلد الحفظ: ${E((typeof D.folder==='function'&&D.folder())||'لم يتم اختياره')}</p>`:'')+card('♻️ إعادة ضبط المصنع',btn('إعادة ضبط المصنع','pin(factory)','r'));
+async function factory(){if(!confirm('سيتم مسح كل البيانات نهائياً. متابعة؟'))return;let _bk=0;try{_bk=D?await bkWrite('before_reset_'+Date.now()+'.json'):0}catch(e){_bk=0}if(D&&!_bk&&!confirm('لم يتم حفظ نسخة احتياطية! هل تمسح بدونها؟'))return;
 const pw=db.p,u=db.u,pn=db.pin,pins=db.pinSet;db=Object.assign(DEFDB(),{p:pw,u,pin:pn,pinSet:pins});cart=[];newCf();Object.keys(L).filter(k=>k.startsWith('bk_')||k=='db_prev').forEach(k=>L.removeItem(k));save();setTimeout(()=>location.reload(),900)}
 ['fin','saveType','saveProd','restock','restockC','addA','saveSup','savePur','paySup','saveNewCust','doRsv','saveRsv','dlv','collect','addNote','saveShop','saveAcc'].forEach(guard);
-render();sched();if(D)setTimeout(()=>D.write('backup_'+today()+'.json',full()),3000);
+render();sched();if(D&&typeof D.write==='function'&&(typeof D.folder!=='function'||D.folder()))setTimeout(()=>{bkWrite('backup_'+today()+'.json')},3000);
 
 
 /* ===== v15: تعديل الفاتورة على نفس المدفوع — خطوة واحدة (transaction) ===== */
@@ -1249,12 +1255,23 @@ save();cl();toast('✅ تم الاستيراد — المخزن بقى '+qtxt(p,
 /* ===== v25: جسر ويندوز (desktop/desktopSQL) + زرار نسخة احتياطية شغال في المتصفح + تشخيص ===== */
 function dlBackup(){try{const j=JSON.stringify({app:'awlad-shalaba',v:2,day:today(),at:Date.now(),db});
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='backup_'+today()+'.json';a.click();
-toast('✅ اتنزّلت نسخة احتياطية كاملة','#16a34a')}catch(e){alert('تعذر تنزيل النسخة: '+(e.message||e))}}
+toast('✅ اتنزّلت نسخة احتياطية كاملة','#16a34a')}catch(e){warnMsg('download_failed: تعذر تنزيل النسخة',e)}}
 const _vSet6=vSet;
 vSet=function(){let s=_vSet6();
 if(!D)s=s.replace('onclick="perm()">منح إذن التخزين','onclick="dlBackup()">⬇️ نزّل نسخة احتياطية الآن');
 s=s.replace(/(نوع التخزين: <b>[^<]*<\/b>)/,'$1<br><span class="mu">جسر ويندوز: '+(D?'متصل ✅':'غير متصل — النسخ بيتم بالتنزيل')+'</span>');
 return s};
+
+
+/* ===== v26: رسائل خطأ عربية واضحة مرة واحدة + مسارات النسخ الاحتياطي محمية ===== */
+function warnMsg(t,raw){try{var f=window.__logErr;if(typeof f==='function')f(t,raw)}catch(e){}}
+function hasD(){try{return !!(typeof D!=='undefined'&&D)}catch(e){return false}}
+function warnBk(e){warnMsg('backup_failed: تعذر حفظ النسخة الاحتياطية',e)}
+async function bkWrite(name){try{if(!hasD()||typeof D.write!=='function')return 0;if(typeof D.folder==='function'&&!D.folder())return 0;try{return (await D.write(name,full()))?1:0}catch(e){try{return (await D.write(name,full()))?1:0}catch(e2){warnBk(e2);return 0}}}catch(e){return 0}}
+var _bkX=backup;backup=async function(){try{return await _bkX.apply(null,arguments)}catch(e){warnBk(e);return 0}};
+var _expX=exp;exp=async function(){try{return await _expX.apply(null,arguments)}catch(e){warnBk(e)}};
+var _dlX=dlBackup;dlBackup=function(){try{return _dlX.apply(null,arguments)}catch(e){warnBk(e)}};
+var _asX=askRestore;askRestore=function(){try{return _asX.apply(null,arguments)}catch(e){warnMsg('restore_failed: تعذر فتح النسخة الاحتياطية',e)}};
 
 try{var _bt=document.getElementById('boot');if(_bt)_bt.remove()}catch(e){}
 </script>
@@ -1263,9 +1280,14 @@ try{var _bt=document.getElementById('boot');if(_bt)_bt.remove()}catch(e){}
 var S={},q={},timer=null,dbp=null,mode='idb',started=false,copiedKeys=[],SQ=null,SQN='makhzan',lastP={},CH=200000;
 function def(n,f){Object.defineProperty(S,n,{value:f,enumerable:false})}
 function step(t){try{var e=document.getElementById('bootst');if(e)e.textContent=t}catch(x){}}
-function banner(t){try{var bt=document.getElementById('boot');if(bt)bt.remove();var d=document.getElementById('errbn');if(!d){d=document.createElement('div');d.id='errbn';d.style.cssText='position:fixed;left:8px;right:8px;bottom:96px;z-index:99999;background:#7f1d1d;color:#fff;padding:10px 12px;border-radius:12px;font:12px/1.5 monospace;direction:ltr;text-align:left;max-height:35vh;overflow:auto;white-space:pre-wrap';document.body.appendChild(d)}d.textContent+=t+'\n'}catch(e){}}
-window.addEventListener('error',function(e){banner('JS error: '+e.message+' @'+(e.lineno||'?'))});
-window.addEventListener('unhandledrejection',function(e){banner('Promise error: '+(e.reason&&e.reason.message||e.reason))});
+var _seenW={},_inErr=0;
+function logErr(t,raw){try{var m=String(t==null?'':t).slice(0,400);if(typeof db==='undefined'||!db||typeof db!=='object')return;db.err=Array.isArray(db.err)?db.err:[];var last=db.err[db.err.length-1];if(last&&last.m===m&&(Date.now()-(last.at||0))<60000)return;db.err.push({at:Date.now(),m:m,r:raw?String(raw).slice(0,300):undefined});if(db.err.length>50)db.err=db.err.slice(-50);if(_inErr)return;_inErr=1;try{if(typeof save==='function')save()}catch(e){}setTimeout(function(){_inErr=0},500)}catch(e){}}
+function banner(t,raw){logErr(t,raw)}
+try{window.__logErr=logErr}catch(e){}
+function friendlyMsg(m){m=String(m==null?'':m);if(/bk:|backup|write|ENOENT|no such file|remote method|pick|EPERM|EACCES/i.test(m))return 'تعذر حفظ النسخة الاحتياطية — اتأكد من مجلد الحفظ في الإعدادات';if(/quota|storage|localstorage|indexeddb|QuotaExceeded/i.test(m))return 'مساحة التخزين على الجهاز مش كفاية — اعمل نسخة احتياطية وفرّغ مساحة';if(/sql|sqlite|database|sqlite3/i.test(m))return 'مشكلة في قاعدة البيانات — البرنامج شغال بالتخزين الاحتياطي';if(/^start:/i.test(m))return 'تعذر تشغيل البرنامج — اقفله وافتحه تاني، ولو اتكرر اعمل نسخة احتياطية';return 'حصل خطأ غير متوقع — كرر العملية، ولو اتكررت اعمل نسخة احتياطية واقفل البرنامج وافتحه'}
+try{window.__warn=banner}catch(e){}
+window.addEventListener('error',function(e){logErr('JS: '+((e&&e.message)||'')+' @'+((e&&e.lineno)||'?'),(e&&e.error&&e.error.stack)||'')});
+window.addEventListener('unhandledrejection',function(e){var m=(e&&e.reason&&(e.reason.message||e.reason))||'';logErr('PR: '+m,(e&&e.reason&&e.reason.stack)||'')});
 function plug(){try{if(window.desktopSQL)return window.desktopSQL;var C=window.Capacitor;if(!C||!C.Plugins||!C.Plugins.CapacitorSQLite)return null;var nat=(C.isNativePlatform&&C.isNativePlatform())||C.isNative;return nat?C.Plugins.CapacitorSQLite:null}catch(e){return null}}
 function pad(n){return ('00000'+n).slice(-5)}
 function isDbKey(k){return k==='db'||k==='awlad_db'}
@@ -1286,7 +1308,7 @@ return Promise.resolve().then(function(){return P.createConnection({database:SQN
 .then(function(r){return ((r&&r.values)||[]).filter(function(x){return x&&x.k!=null})})}
 function rowsToS(rows){var g={};rows.forEach(function(r){var k=String(r.k),i=k.lastIndexOf('~~');if(i<0)return;var base=k.slice(0,i),n=parseInt(k.slice(i+2),10)||0;(g[base]=g[base]||[])[n]=(r.v==null?'':r.v)});
 var parts={};Object.keys(g).forEach(function(base){var v=g[base].join(''),i=base.indexOf('::'),lg=base.slice(0,i),f=base.slice(i+2);if(lg==='raw')S[f]=v;else(parts[lg]=parts[lg]||{})[f]=v});
-Object.keys(parts).forEach(function(lg){var o={};try{Object.keys(parts[lg]).forEach(function(f){o[f]=JSON.parse(parts[lg][f])});S[lg]=JSON.stringify(o);lastP[lg]=parts[lg]}catch(e){banner('SQLite: بيانات تالفة في '+lg)}});return rows.length}
+Object.keys(parts).forEach(function(lg){var o={};try{Object.keys(parts[lg]).forEach(function(f){o[f]=JSON.parse(parts[lg][f])});S[lg]=JSON.stringify(o);lastP[lg]=parts[lg]}catch(e){banner('فيه بيانات تالفة في جزء من البيانات — تم تجاهله والبرنامج شغال')}});return rows.length}
 function putSet(set,base,val){delSet(set,base);if(val===''){set.push({statement:'INSERT OR REPLACE INTO kv(k,v) VALUES (?,?);',values:[base+'~~'+pad(0),'']});return}for(var i=0,n=0;i<val.length;i+=CH)set.push({statement:'INSERT OR REPLACE INTO kv(k,v) VALUES (?,?);',values:[base+'~~'+pad(n++),val.substr(i,CH)]})}
 function delSet(set,base){set.push({statement:'DELETE FROM kv WHERE k >= ? AND k < ?;',values:[base+'~~',base+'~~\uffff']})}
 function flushSql(keys,b){var set=[],prev={};
@@ -1303,11 +1325,11 @@ if(!set.length)return Promise.resolve();
 return SQ.executeSet({database:SQN,set:set,transaction:true,readonly:false}).catch(function(e){Object.keys(prev).forEach(function(k){lastP[k]={}});throw e})}
 /* ---------- الحفظ ---------- */
 function flush(){timer=null;var keys=Object.keys(q);if(!keys.length)return;var b=q;q={};
-function requeue(msg,e){keys.forEach(function(k){if(!(k in q))q[k]=b[k]});banner(msg+(e&&e.message?': '+e.message:''));if(!timer)timer=setTimeout(flush,3000)}
-if(mode==='sql'){try{flushSql(keys,b).catch(function(e){requeue('SQLite: تعذر الحفظ، إعادة المحاولة',e)})}catch(e){requeue('SQLite',e)}return}
+function requeue(msg,e){keys.forEach(function(k){if(!(k in q))q[k]=b[k]});banner(msg);if(!timer)timer=setTimeout(flush,3000)}
+if(mode==='sql'){try{flushSql(keys,b).catch(function(e){requeue('تعذر حفظ آخر التغييرات في قاعدة البيانات — جاري إعادة المحاولة',e)})}catch(e){requeue('تعذر حفظ آخر التغييرات في قاعدة البيانات — جاري إعادة المحاولة',e)}return}
 if(mode==='ls'||!dbp){var failed=0;keys.forEach(function(k){try{if(b[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,b[k])}catch(e){failed=1}});if(failed){banner('⚠️ تعذر حفظ البيانات على الجهاز (المساحة ممتلئة أو التخزين مقفول) — آخر التغييرات ممكن تضيع. اعمل نسخة احتياطية وحاول تفريغ مساحة.');keys.forEach(function(k){if(!(k in q))q[k]=b[k]})}return}
 try{var tx=dbp.transaction('kv','readwrite'),st=tx.objectStore('kv');keys.forEach(function(k){if(b[k]===null)st.delete(k);else st.put(b[k],k)});
-tx.onerror=tx.onabort=function(){requeue('تعذر حفظ البيانات، جارٍ إعادة المحاولة')}}catch(e){requeue('Storage',e)}}
+tx.onerror=tx.onabort=function(){requeue('تعذر حفظ البيانات، جارٍ إعادة المحاولة')}}catch(e){requeue('تعذر حفظ البيانات، جارٍ إعادة المحاولة',e)}}
 var pend=false;
 function sched(){if(mode==='sql'){if(!timer)timer=setTimeout(flush,100)}else if(!pend){pend=true;Promise.resolve().then(function(){pend=false;flush()})}}
 def('getItem',function(k){return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null});
@@ -1317,7 +1339,7 @@ window.__S=S;
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flush()});
 window.addEventListener('pagehide',flush);
 /* ---------- التشغيل ---------- */
-function start(){if(started)return;started=true;step('2/2 تشغيل البرنامج…');setTimeout(function(){try{var s=document.createElement('script');s.textContent=document.getElementById('mainjs').textContent;document.body.appendChild(s)}catch(e){banner('Start: '+e.message)}},30)}
+function start(){if(started)return;started=true;step('2/2 تشغيل البرنامج…');setTimeout(function(){try{var s=document.createElement('script');s.textContent=document.getElementById('mainjs').textContent;document.body.appendChild(s)}catch(e){banner('تعذر تشغيل البرنامج — اقفله وافتحه تاني، ولو اتكرر اعمل نسخة احتياطية')}},30)}
 function idbHydrate(){return openDb().then(function(d){dbp=d;return readAll(d)}).then(function(all){if(started)return;setMode('idb');for(var k in all)S[k]=all[k];if(!Object.prototype.hasOwnProperty.call(S,'db')){if(fromLS())flush()}try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}})}
 function legacyRead(){return openDb().then(function(d){return readAll(d)}).catch(function(){return {}})}
 function sqlHydrate(){return sqlInit().then(function(rows){if(started)return;var n=rowsToS(rows);setMode('sql');
@@ -1327,8 +1349,8 @@ else if(mode==='idb'&&dbp&&copiedKeys.length){var r=dbp.transaction('kv','readon
 var tmo=setTimeout(function(){if(!started){Object.keys(S).forEach(function(k){delete S[k]});loadLS();banner('التخزين لا يستجيب — تم التشغيل بالتخزين العادي');start()}},9000);
 step('1/2 فتح التخزين…');
 var P=plug(),p;
-if(P){p=sqlHydrate().catch(function(e){Object.keys(S).forEach(function(k){delete S[k]});q={};banner('SQLite غير متاح — تم استخدام التخزين الاحتياطي ('+(e&&e.message||e)+')');return idbHydrate()})}
+if(P){p=sqlHydrate().catch(function(e){Object.keys(S).forEach(function(k){delete S[k]});q={};banner('قاعدة البيانات مش متاحة — البرنامج شغال بالتخزين الاحتياطي');return idbHydrate()})}
 else p=idbHydrate();
-p.then(function(){if(started)return;clearTimeout(tmo);start();cleanLegacy()}).catch(function(e){if(started)return;clearTimeout(tmo);Object.keys(S).forEach(function(k){delete S[k]});loadLS();banner('التخزين غير متاح — تم استخدام التخزين العادي ('+(e&&e.message)+')');start()});
+p.then(function(){if(started)return;clearTimeout(tmo);start();cleanLegacy()}).catch(function(e){if(started)return;clearTimeout(tmo);Object.keys(S).forEach(function(k){delete S[k]});loadLS();banner('التخزين مش متاح — البرنامج شغال بالتخزين العادي');start()});
 })();
 </script></body></html>
