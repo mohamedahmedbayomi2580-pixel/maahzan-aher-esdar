@@ -1,6 +1,6 @@
 // مخزن اولاد شلبه — نسخة ويندوز (Electron 22 = آخر إصدار يدعم ويندوز 7)
 // التخزين: قاعدة SQLite (sql.js) في ملف makhzan.db داخل مجلد بيانات المستخدم.
-const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const initSqlJs = require('sql.js');
@@ -97,17 +97,36 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 820, minWidth: 380, minHeight: 600,
     backgroundColor: '#050b18', autoHideMenuBar: true, title: 'مخزن اولاد شلبه',
-    show: false, fullscreen: true,
+    show: false, frame: true, maximizable: true, minimizable: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  // منع الوميض الأبيض عند الفتح: النافذة تظهر بعد ما الصفحة تجهز
-  win.once('ready-to-show', () => { win.show(); win.setFullScreen(true); });
-  // F11 يبدّل بين الشاشة الكاملة والوضع العادي (عشان تقدر توصل لشريط المهام لو احتجت)
+  // النافذة تغطي الشاشة كلها (وشريط المهام تحت يختفي) مع إن شريط العنوان فوق
+  // فيه الإكس والتصغير والتكبير زي أي برنامج.
+  win.once('ready-to-show', () => {
+    try {
+      const d = screen.getPrimaryDisplay();
+      win.setBounds(d.bounds);
+      win.setAlwaysOnTop(true, 'screen-saver');
+    } catch (e) {}
+    win.show();
+    win.focus();
+  });
+  // F11 يبدّل بين التغطية الكاملة والوضع العادي
   win.webContents.on('before-input-event', (e, input) => {
-    if (input.type === 'keyDown' && input.key === 'F11') {
-      win.setFullScreen(!win.isFullScreen());
-      e.preventDefault();
-    }
+    if (input.type !== 'keyDown' || input.key !== 'F11') return;
+    try {
+      if (win.isAlwaysOnTop()) {
+        win.setAlwaysOnTop(false);
+        win.unmaximize();
+        win.setSize(1100, 820);
+        win.center();
+      } else {
+        const d = screen.getPrimaryDisplay();
+        win.setBounds(d.bounds);
+        win.setAlwaysOnTop(true, 'screen-saver');
+      }
+    } catch (err) {}
+    e.preventDefault();
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
