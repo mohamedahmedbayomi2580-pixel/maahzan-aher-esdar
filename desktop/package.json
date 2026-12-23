@@ -15,6 +15,8 @@
   "build": {
     "appId": "com.awlad.shalaba.desktop",
     "productName": "Makhzan Awlad Shalaba",
+    "compression": "maximum",
+    "electronLanguages": ["ar", "en-US"],
     "directories": {
       "output": "dist"
     },
@@ -26,17 +28,13 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        "nsis"
       ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "MakhzanShalaba-Setup-${version}-${arch}.${ext}"
-    },
-    "portable": {
-      "artifactName": "MakhzanShalaba-Portable-${version}-${arch}.${ext}"
     }
   }
 }
