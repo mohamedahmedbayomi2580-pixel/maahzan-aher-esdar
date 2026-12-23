@@ -267,7 +267,7 @@ function esc(cv){const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData
 for(let y=0;y<H;y++)for(let b=0;b<wb;b++){let v=0;for(let k=0;k<8;k++)if(d[(y*W+b*8+k)*4]<128)v|=128>>k;o.push(v)}
 o.push(10,10,10,29,86,66,0,27,112,0,25,250);return new Uint8Array(o)}
 async function prn(id,man){const i=typeof id=='object'?id:db.inv.find(x=>x.id==id);if(!i)return alert('الفاتورة غير موجودة');if(!PR){if(man)alert('اربط الطابعة من الإعدادات أولاً');return}
-try{await PR(esc(rcv(i,thermal())));toast('تمت الطباعة وفتح الدرج')}catch(e){toast('تعذرت الطباعة — اتأكد إن الطابعة متوصلة','#d97706')}}
+try{await PR(esc(rcv(i,thermal())));toast('تمت الطباعة وفتح الدرج')}catch(e){toast('تعذرت الطباعة: '+(e.message||e))}}
 async function pair(t){try{
 if(t=='bt'){const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:['000018f0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455']}),sv=await d.gatt.connect();let ch;
 for(const s of await sv.getPrimaryServices())for(const c of await s.getCharacteristics())if(!ch&&(c.properties.write||c.properties.writeWithoutResponse))ch=c;
@@ -1260,7 +1260,15 @@ const _vSet6=vSet;
 vSet=function(){let s=_vSet6();
 if(!D)s=s.replace('onclick="perm()">منح إذن التخزين','onclick="dlBackup()">⬇️ نزّل نسخة احتياطية الآن');
 s=s.replace(/(نوع التخزين: <b>[^<]*<\/b>)/,'$1<br><span class="mu">جسر ويندوز: '+(D?'متصل ✅':'غير متصل — النسخ بيتم بالتنزيل')+'</span>');
+s+=card('👨‍💻 عن المطور','<div style="text-align:center;line-height:1.9">'
++'<div style="font-weight:700;font-size:15px">محمد أحمد</div>'
++'<div class="mu">طالب كلية الحاسبات والمعلومات — جامعة بنها</div>'
++'<div style="margin-top:10px">'+btn('💬 تواصل واتساب','devWa()')+'</div>'
++'<div style="margin-top:12px;font-weight:700">معمول مخصوص لـ سامح أحمد شلبا</div>'
++'<div class="mu" style="direction:ltr">Sameh Ahmed Shalaba</div></div>');
 return s};
+/* ===== v27: كارت عن المطور ===== */
+function devWa(){try{var u='https://wa.me/201020939471';var w=window.open(u,'_blank');if(!w)location.href=u}catch(e){warnMsg('wa_failed: تعذر فتح واتساب',e)}}
 
 
 /* ===== v26: رسائل خطأ عربية واضحة مرة واحدة + مسارات النسخ الاحتياطي محمية ===== */
