@@ -814,7 +814,7 @@ const b=Math.max(p.qty,0);p.cost=p.cost==null?+c:(b*p.cost+q*+c)/(b+q);p.qty+=q;
 function delProd(id){if(db.rsv.some(r=>r.pid==id&&r.q>r.drawn))return alert('توجد حجوزات معلّقة على هذا المنتج');db.prods=db.prods.filter(p=>p.id!=id);save();render();cl();toast('تم حذف المنتج نهائياً')}
 
 /* ===== v14 ===== */
-const D=window.desktop;['pur','spay','ntf'].forEach(k=>db[k]=db[k]||[]);
+const D=(window.desktop&&window.desktop.pick)?window.desktop:((window.desktopSQL&&window.desktopSQL.pick)?window.desktopSQL:null);['pur','spay','ntf'].forEach(k=>db[k]=db[k]||[]);
 window.alert=t=>toast(t,'#b45309');if(D)window.confirm=q=>D.confirm(String(q));
 const btn=(t,f,c)=>`<button class="b ${c||''}" onclick="${f}">${t}</button>`,inp=(id,ph,v,ty)=>`<input id="${id}" type="${ty||'text'}" ${ty=='number'?'step="any" min="0"':''} placeholder="${ph}" value="${E(v==null?'':v)}">`,row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`,done=t=>{save();render();toast(t||'✅ تم الحفظ')};
 
@@ -1244,6 +1244,17 @@ db.pur.push(r);s.bal=r2((+s.bal||0)+(tot-pd0));
 if(pd0>0)db.cf.push({id:db.seq++,ts,day:today(),k:'sup',m:'cash',amt:-pd0,ref:r.id});
 db.log.push({ts,k:'استوردت بضاعة',t:s.n+' — '+p.n+' × '+m3(q)+' بسعر '+m(+c)+(sl!==''?' — سعر البيع بقى '+m(+sl):'')+' — إجمالي '+m(tot)+' — مدفوع '+m(pd0)+' — بواسطة '+(db.u||'admin')});
 save();cl();toast('✅ تم الاستيراد — المخزن بقى '+qtxt(p,p.qty)+' ومتوسط التكلفة '+m(p.cost));supLedger(sid)}
+
+
+/* ===== v25: جسر ويندوز (desktop/desktopSQL) + زرار نسخة احتياطية شغال في المتصفح + تشخيص ===== */
+function dlBackup(){try{const j=JSON.stringify({app:'awlad-shalaba',v:2,day:today(),at:Date.now(),db});
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='backup_'+today()+'.json';a.click();
+toast('✅ اتنزّلت نسخة احتياطية كاملة','#16a34a')}catch(e){alert('تعذر تنزيل النسخة: '+(e.message||e))}}
+const _vSet6=vSet;
+vSet=function(){let s=_vSet6();
+if(!D)s=s.replace('onclick="perm()">منح إذن التخزين','onclick="dlBackup()">⬇️ نزّل نسخة احتياطية الآن');
+s=s.replace(/(نوع التخزين: <b>[^<]*<\/b>)/,'$1<br><span class="mu">جسر ويندوز: '+(D?'متصل ✅':'غير متصل — النسخ بيتم بالتنزيل')+'</span>');
+return s};
 
 try{var _bt=document.getElementById('boot');if(_bt)_bt.remove()}catch(e){}
 </script>
