@@ -23,7 +23,7 @@ function persist() {
     try { dialog.showErrorBox('تعذر حفظ البيانات', String((e && e.message) || e)); } catch (x) {}
   }
 }
-function markDirty() { dirty = true; if (!timer) timer = setTimeout(persist, 200); }
+function markDirty() { dirty = true; if (!timer) timer = setTimeout(persist, 400); }
 
 async function openDb() {
   const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
@@ -74,12 +74,40 @@ ipcMain.handle('sql:set', (e, o) => {
   return { changes: { changes: o.set.length } };
 });
 
+// مجلد الحفظ الذي يختاره المستخدم
+const cfg = () => path.join(app.getPath('userData'), 'folder.txt');
+const folder = () => { try { return fs.readFileSync(cfg(), 'utf8'); } catch (e) { return ''; } };
+ipcMain.on('bk:folder', (e) => { e.returnValue = folder(); });
+ipcMain.handle('bk:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled) return '';
+  fs.writeFileSync(cfg(), r.filePaths[0]); return r.filePaths[0];
+});
+ipcMain.handle('bk:write', (e, name, data) => {
+  try { const d = folder(); if (!d) return ''; const f = path.join(d, path.basename(name)); fs.writeFileSync(f, data); return f; } catch (err) { return ''; }
+});
+// تأكيد بدون تعليق خانات الكتابة
+ipcMain.on('dlg:confirm', (e, m) => {
+  e.returnValue = dialog.showMessageBoxSync(win, { type: 'question', message: m, buttons: ['موافق', 'إلغاء'], cancelId: 1, noLink: true }) === 0;
+  win.focus(); win.webContents.focus();
+});
+
 function createWindow() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     width: 1100, height: 820, minWidth: 380, minHeight: 600,
     backgroundColor: '#050b18', autoHideMenuBar: true, title: 'مخزن اولاد شلبه',
+    show: false, fullscreen: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  // منع الوميض الأبيض عند الفتح: النافذة تظهر بعد ما الصفحة تجهز
+  win.once('ready-to-show', () => { win.show(); win.setFullScreen(true); });
+  // F11 يبدّل بين الشاشة الكاملة والوضع العادي (عشان تقدر توصل لشريط المهام لو احتجت)
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      win.setFullScreen(!win.isFullScreen());
+      e.preventDefault();
+    }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -94,7 +122,7 @@ function createWindow() {
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(async () => {
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media'));
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'media' || permission === 'notifications'));
   try { await openDb(); } catch (e) {
     dialog.showErrorBox('تعذر فتح قاعدة البيانات', String((e && e.message) || e));
     app.quit(); return;
