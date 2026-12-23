@@ -23,12 +23,12 @@ jobs:
       - name: Install desktop packages
         working-directory: desktop
         run: npm install
-      - name: Build Windows x64
+      - name: Build Windows x64 (installer only)
         working-directory: desktop
-        run: npx electron-builder --win nsis portable --x64 --publish never
-      - name: Build Windows 32-bit (ia32)
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Build Windows 32-bit (installer only)
         working-directory: desktop
-        run: npx electron-builder --win nsis portable --ia32 --publish never
+        run: npx electron-builder --win nsis --ia32 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: makhzan-windows7
